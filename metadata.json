@@ -1,0 +1,6 @@
+{
+  "name": "BeatForge Studio & Music Academy",
+  "description": "Professional multi-genre beat maker, vocal recording studio, AI harmonic producer, song streaming community, monthly artist charts, and rap & slang academy.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
