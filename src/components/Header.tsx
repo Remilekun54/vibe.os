@@ -15,6 +15,10 @@ import {
   Menu,
   X,
   User,
+  Compass,
+  Bookmark,
+  BarChart3,
+  Video,
 } from 'lucide-react';
 import { ArtistProfile } from '../types';
 
@@ -23,7 +27,10 @@ export type AppTab =
   | 'lyric-studio'
   | 'vocal-booth'
   | 'music-theory'
+  | 'discover'
   | 'music-videos'
+  | 'my-library'
+  | 'stats'
   | 'community'
   | 'leaderboard'
   | 'rap-academy'
@@ -36,6 +43,7 @@ interface HeaderProps {
   currentUser: ArtistProfile;
   onOpenAlbumModal: () => void;
   onQuickExport: () => void;
+  onOpenRecordVideo?: () => void;
 }
 
 export const Header: React.FC<HeaderProps> = ({
@@ -44,6 +52,7 @@ export const Header: React.FC<HeaderProps> = ({
   currentUser,
   onOpenAlbumModal,
   onQuickExport,
+  onOpenRecordVideo,
 }) => {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
 
@@ -54,11 +63,14 @@ export const Header: React.FC<HeaderProps> = ({
 
   const navItems: { id: AppTab; label: string; icon: React.ReactNode }[] = [
     { id: 'beat-maker', label: 'Studio', icon: <Music className="w-3.5 h-3.5" /> },
+    { id: 'discover', label: 'Discover', icon: <Compass className="w-3.5 h-3.5" /> },
+    { id: 'music-videos', label: 'Videos', icon: <Film className="w-3.5 h-3.5" /> },
+    { id: 'my-library', label: 'My Library', icon: <Bookmark className="w-3.5 h-3.5" /> },
+    { id: 'stats', label: 'Insights', icon: <BarChart3 className="w-3.5 h-3.5" /> },
+    { id: 'community', label: 'Community', icon: <Radio className="w-3.5 h-3.5" /> },
     { id: 'lyric-studio', label: 'Lyrics', icon: <FileText className="w-3.5 h-3.5" /> },
     { id: 'vocal-booth', label: 'Booth & AI', icon: <Mic2 className="w-3.5 h-3.5" /> },
-    { id: 'music-theory', label: 'Theory Assistant', icon: <Sparkles className="w-3.5 h-3.5" /> },
-    { id: 'music-videos', label: 'Videos', icon: <Film className="w-3.5 h-3.5" /> },
-    { id: 'community', label: 'Library', icon: <Radio className="w-3.5 h-3.5" /> },
+    { id: 'music-theory', label: 'Theory', icon: <Sparkles className="w-3.5 h-3.5" /> },
     { id: 'leaderboard', label: 'Stream Charts', icon: <Trophy className="w-3.5 h-3.5" /> },
     { id: 'rap-academy', label: 'Rap Academy', icon: <GraduationCap className="w-3.5 h-3.5" /> },
     { id: 'slang-academy', label: 'Slang Academy', icon: <BookOpen className="w-3.5 h-3.5" /> },
@@ -123,6 +135,18 @@ export const Header: React.FC<HeaderProps> = ({
             <Disc className="w-3.5 h-3.5 text-[#F27D26]" />
             <span>New Album</span>
           </button>
+
+          {onOpenRecordVideo && (
+            <button
+              id="btn-record-video-header"
+              onClick={onOpenRecordVideo}
+              title="Record Live Video visualizer with Webcam & Mic"
+              className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-red-600/20 hover:bg-red-600/30 text-red-400 border border-red-500/40 text-xs font-bold uppercase tracking-wider transition-colors"
+            >
+              <Video className="w-3.5 h-3.5" />
+              <span>Record</span>
+            </button>
+          )}
 
           <button
             id="btn-quick-export"

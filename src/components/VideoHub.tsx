@@ -20,15 +20,18 @@ import {
   Sparkles,
   Layers,
   Flame,
+  Download,
 } from 'lucide-react';
 import { ArtistProfile, Genre, MusicVideo, Song, VideoComment } from '../types';
 
 interface VideoHubProps {
   videos: MusicVideo[];
   currentUser: ArtistProfile;
+  savedVideoIds?: string[];
   onPostVideoClick: () => void;
   onSelectArtist: (artistId: string) => void;
   onLikeVideo: (videoId: string) => void;
+  onToggleSaveVideo?: (videoId: string) => void;
   onAddComment: (videoId: string, comment: VideoComment) => void;
   onPlaySong?: (song: Song) => void;
   availableSongs?: Song[];
@@ -37,9 +40,11 @@ interface VideoHubProps {
 export const VideoHub: React.FC<VideoHubProps> = ({
   videos,
   currentUser,
+  savedVideoIds = [],
   onPostVideoClick,
   onSelectArtist,
   onLikeVideo,
+  onToggleSaveVideo,
   onAddComment,
   onPlaySong,
   availableSongs = [],
@@ -50,6 +55,16 @@ export const VideoHub: React.FC<VideoHubProps> = ({
   const [newCommentText, setNewCommentText] = useState('');
   const [copiedLink, setCopiedLink] = useState(false);
   const [userLikedVideos, setUserLikedVideos] = useState<Record<string, boolean>>({});
+
+  const handleDownloadVideo = (video: MusicVideo, e?: React.MouseEvent) => {
+    if (e) e.stopPropagation();
+    const link = document.createElement('a');
+    link.href = video.videoUrl;
+    link.download = `${video.title.replace(/[^a-zA-Z0-9_-]/g, '_')}_4K.mp4`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  };
 
   const videoPlayerRef = useRef<HTMLVideoElement | null>(null);
   const [isPlaying, setIsPlaying] = useState(false);
@@ -191,29 +206,44 @@ export const VideoHub: React.FC<VideoHubProps> = ({
                     <h2 className="text-xl font-bold text-white tracking-tight">{activeVideo.title}</h2>
                   </div>
 
-                  {/* Like & Share */}
-                  <div className="flex items-center gap-2">
+                  {/* Like, Save, Download & Share */}
+                  <div className="flex items-center gap-2 flex-wrap">
                     <button
-                      onClick={() => handleLike(activeVideo.id)}
+                      onClick={() => {
+                        handleLike(activeVideo.id);
+                        if (onToggleSaveVideo) onToggleSaveVideo(activeVideo.id);
+                      }}
                       className={`flex items-center gap-1.5 px-4 py-2 rounded-full border text-xs font-bold transition-all ${
-                        userLikedVideos[activeVideo.id]
+                        userLikedVideos[activeVideo.id] || savedVideoIds.includes(activeVideo.id)
                           ? 'bg-red-500/20 text-red-400 border-red-500/40 shadow-sm shadow-red-500/20'
                           : 'bg-white/5 hover:bg-white/10 text-white/80 border-white/10'
                       }`}
+                      title={savedVideoIds.includes(activeVideo.id) ? 'Saved to Library' : 'Save to Library'}
                     >
                       <Heart
                         className={`w-3.5 h-3.5 ${
-                          userLikedVideos[activeVideo.id] ? 'fill-current text-red-400' : ''
+                          userLikedVideos[activeVideo.id] || savedVideoIds.includes(activeVideo.id)
+                            ? 'fill-current text-red-400'
+                            : ''
                         }`}
                       />
                       <span>{(activeVideo.likes + (userLikedVideos[activeVideo.id] ? 1 : 0)).toLocaleString()}</span>
                     </button>
 
                     <button
+                      onClick={(e) => handleDownloadVideo(activeVideo, e)}
+                      className="flex items-center gap-1.5 px-4 py-2 rounded-full bg-white/5 hover:bg-white/10 text-white/80 border border-white/10 text-xs font-semibold transition-colors"
+                      title="Download Video File (MP4/WebM)"
+                    >
+                      <Download className="w-3.5 h-3.5 text-emerald-400" />
+                      <span>Download</span>
+                    </button>
+
+                    <button
                       onClick={handleShare}
                       className="flex items-center gap-1.5 px-4 py-2 rounded-full bg-white/5 hover:bg-white/10 text-white/80 border border-white/10 text-xs font-semibold transition-colors"
                     >
-                      <Share2 className="w-3.5 h-3.5" />
+                      <Share2 className="w-3.5 h-3.5 text-[#F27D26]" />
                       <span>{copiedLink ? 'Copied' : 'Share'}</span>
                     </button>
                   </div>
@@ -493,7 +523,27 @@ export const VideoHub: React.FC<VideoHubProps> = ({
 
                 <div className="flex items-center justify-between text-[10px] text-white/40 font-mono pt-2 border-t border-white/5">
                   <span>{video.views.toLocaleString()} views</span>
-                  <span>{video.likes.toLocaleString()} likes</span>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        if (onToggleSaveVideo) onToggleSaveVideo(video.id);
+                      }}
+                      className={`p-1 rounded bg-white/5 hover:bg-white/10 transition-colors ${
+                        savedVideoIds.includes(video.id) ? 'text-rose-500' : 'text-white/60 hover:text-rose-400'
+                      }`}
+                      title={savedVideoIds.includes(video.id) ? 'Saved to Library' : 'Save to Library'}
+                    >
+                      <Heart className={`w-3 h-3 ${savedVideoIds.includes(video.id) ? 'fill-current' : ''}`} />
+                    </button>
+                    <button
+                      onClick={(e) => handleDownloadVideo(video, e)}
+                      className="p-1 rounded bg-white/5 hover:bg-white/10 text-white/60 hover:text-emerald-400 transition-colors"
+                      title="Download Video"
+                    >
+                      <Download className="w-3 h-3" />
+                    </button>
+                  </div>
                 </div>
               </div>
             </div>

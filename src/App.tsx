@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Header, AppTab } from './components/Header';
 import { BeatMaker } from './components/BeatMaker';
 import { LyricStudio } from './components/LyricStudio';
@@ -10,6 +10,8 @@ import { SlangAcademy } from './components/SlangAcademy';
 import { MusicTheoryAssistant } from './components/MusicTheoryAssistant';
 import { ArtistPage } from './components/ArtistPage';
 import { VideoHub } from './components/VideoHub';
+import { DiscoverPage } from './components/DiscoverPage';
+import { MyLibrary } from './components/MyLibrary';
 import { VideoCreatorModal } from './components/VideoCreatorModal';
 import { GlobalPlayer } from './components/GlobalPlayer';
 import { AlbumCreatorModal } from './components/AlbumCreatorModal';
@@ -73,6 +75,65 @@ export default function App() {
   const [artists, setArtists] = useState<ArtistProfile[]>([...INITIAL_ARTISTS, INITIAL_USER]);
   const [musicVideos, setMusicVideos] = useState<MusicVideo[]>(INITIAL_MUSIC_VIDEOS);
 
+  // Saved / Liked to Library State (persisted via localStorage)
+  const [savedSongIds, setSavedSongIds] = useState<string[]>(() => {
+    try {
+      const stored = localStorage.getItem('vibe_saved_songs');
+      return stored ? JSON.parse(stored) : ['song-1', 'song-bladez-1'];
+    } catch {
+      return ['song-1', 'song-bladez-1'];
+    }
+  });
+
+  const [savedVideoIds, setSavedVideoIds] = useState<string[]>(() => {
+    try {
+      const stored = localStorage.getItem('vibe_saved_videos');
+      return stored ? JSON.parse(stored) : ['video-1'];
+    } catch {
+      return ['video-1'];
+    }
+  });
+
+  // Sync saved items to localStorage
+  useEffect(() => {
+    try {
+      localStorage.setItem('vibe_saved_songs', JSON.stringify(savedSongIds));
+    } catch (e) {
+      console.warn('Failed to persist saved songs:', e);
+    }
+  }, [savedSongIds]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('vibe_saved_videos', JSON.stringify(savedVideoIds));
+    } catch (e) {
+      console.warn('Failed to persist saved videos:', e);
+    }
+  }, [savedVideoIds]);
+
+  // Fetch shared videos from server feed on mount
+  useEffect(() => {
+    async function fetchServerVideos() {
+      try {
+        const res = await fetch('/api/videos');
+        if (res.ok) {
+          const data = await res.json();
+          if (data.videos && Array.isArray(data.videos) && data.videos.length > 0) {
+            // Merge server videos with initial videos without duplicates
+            setMusicVideos((prev) => {
+              const serverIds = new Set(data.videos.map((v: any) => v.id));
+              const nonServer = prev.filter((v) => !serverIds.has(v.id));
+              return [...data.videos, ...nonServer];
+            });
+          }
+        }
+      } catch (err) {
+        console.warn('Could not fetch server video feed:', err);
+      }
+    }
+    fetchServerVideos();
+  }, []);
+
   // Modal State
   const [isAlbumModalOpen, setIsAlbumModalOpen] = useState(false);
   const [isPlaylistModalOpen, setIsPlaylistModalOpen] = useState(false);
@@ -83,6 +144,33 @@ export default function App() {
   const [isPlayingAudio, setIsPlayingAudio] = useState(false);
 
   const activeSequencerRef = React.useRef<BeatSequencer | null>(null);
+
+  // Save / Bookmark Handlers
+  const handleToggleSaveSong = (songId: string) => {
+    setSavedSongIds((prev) =>
+      prev.includes(songId) ? prev.filter((id) => id !== songId) : [...prev, songId]
+    );
+  };
+
+  const handleToggleSaveVideo = (videoId: string) => {
+    setSavedVideoIds((prev) =>
+      prev.includes(videoId) ? prev.filter((id) => id !== videoId) : [...prev, videoId]
+    );
+  };
+
+  const handleSharePlaylist = (playlist: Playlist) => {
+    const summary = `🔥 Check out "${playlist.title}" on VIBE.OS by ${playlist.authorName || 'a producer'}! Features ${playlist.songs?.length || 0} tracks.`;
+    if (navigator.share) {
+      navigator.share({
+        title: playlist.title,
+        text: summary,
+        url: window.location.href,
+      }).catch(() => {});
+    } else {
+      navigator.clipboard.writeText(summary);
+      alert(`Playlist summary copied to clipboard:\n\n${summary}`);
+    }
+  };
 
   // Switch to another artist's profile page
   const handleSelectArtist = (artistId: string) => {
@@ -283,13 +371,55 @@ export default function App() {
           />
         )}
 
+        {currentTab === 'discover' && (
+          <DiscoverPage
+            songs={songs}
+            videos={musicVideos}
+            artists={artists}
+            currentUser={currentUser}
+            savedSongIds={savedSongIds}
+            savedVideoIds={savedVideoIds}
+            onPlaySong={handlePlaySong}
+            onToggleSaveSong={handleToggleSaveSong}
+            onToggleSaveVideo={handleToggleSaveVideo}
+            onSelectArtist={handleSelectArtist}
+            onGoToVideos={() => {
+              setCurrentTab('music-videos');
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+            onDownloadSong={handleDownloadSong}
+          />
+        )}
+
+        {currentTab === 'my-library' && (
+          <MyLibrary
+            savedSongs={songs.filter((s) => savedSongIds.includes(s.id))}
+            savedVideos={musicVideos.filter((v) => savedVideoIds.includes(v.id))}
+            playlists={playlists}
+            currentUser={currentUser}
+            onPlaySong={handlePlaySong}
+            onSelectArtist={handleSelectArtist}
+            onDownloadSong={handleDownloadSong}
+            onRemoveSavedSong={handleToggleSaveSong}
+            onRemoveSavedVideo={handleToggleSaveVideo}
+            onOpenCreatePlaylist={() => setIsPlaylistModalOpen(true)}
+            onSelectVideo={() => {
+              setCurrentTab('music-videos');
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+            onSharePlaylist={handleSharePlaylist}
+          />
+        )}
+
         {currentTab === 'music-videos' && (
           <VideoHub
             videos={musicVideos}
             currentUser={currentUser}
+            savedVideoIds={savedVideoIds}
             onPostVideoClick={() => setIsVideoModalOpen(true)}
             onSelectArtist={handleSelectArtist}
             onLikeVideo={handleLikeVideo}
+            onToggleSaveVideo={handleToggleSaveVideo}
             onAddComment={handleAddComment}
             onPlaySong={handlePlaySong}
             availableSongs={songs}
@@ -303,6 +433,8 @@ export default function App() {
             playlists={playlists}
             artists={artists}
             videos={musicVideos}
+            savedSongIds={savedSongIds}
+            savedVideoIds={savedVideoIds}
             onPlaySong={handlePlaySong}
             onSelectArtist={handleSelectArtist}
             onOpenAlbumModal={() => setIsAlbumModalOpen(true)}
@@ -311,6 +443,9 @@ export default function App() {
             onSelectVideo={() => setCurrentTab('music-videos')}
             onDownloadSong={handleDownloadSong}
             onLikeSong={handleLikeSong}
+            onToggleSaveSong={handleToggleSaveSong}
+            onToggleSaveVideo={handleToggleSaveVideo}
+            onSharePlaylist={handleSharePlaylist}
           />
         )}
 

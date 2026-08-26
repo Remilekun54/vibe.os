@@ -350,3 +350,27 @@ export interface TheoryConceptQuery {
   genreApplications: Record<string, string>;
   recommendedScalesOrChords: string[];
 }
+
+export interface SongPlayRecord {
+  songId: string;
+  playCount: number;
+  lastPlayed: string;
+}
+
+export interface VideoWatchRecord {
+  videoId: string;
+  watchCount: number;
+  totalDurationWatched: number; // in seconds
+  lastWatched: string;
+}
+
+export interface UserListeningStats {
+  totalMinutesPlayed: number;
+  totalTracksPlayed: number;
+  totalVideosWatched: number;
+  streakDays: number;
+  favoriteGenre: string;
+  songPlays: Record<string, number>; // songId -> count
+  artistPlays: Record<string, number>; // artistName -> count
+  videoWatches: Record<string, number>; // videoId -> count
+}

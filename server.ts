@@ -1,5 +1,6 @@
 import express from "express";
 import path from "path";
+import fs from "fs";
 import { createServer as createViteServer } from "vite";
 import dotenv from "dotenv";
 import { GoogleGenAI } from "@google/genai";
@@ -9,7 +10,79 @@ dotenv.config();
 const app = express();
 const PORT = 3000;
 
-app.use(express.json({ limit: "50mb" }));
+app.use(express.json({ limit: "100mb" }));
+
+// Ensure upload & data directories exist
+const UPLOADS_DIR = path.join(process.cwd(), "uploads");
+const DATA_DIR = path.join(process.cwd(), "server-data");
+if (!fs.existsSync(UPLOADS_DIR)) fs.mkdirSync(UPLOADS_DIR, { recursive: true });
+if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
+
+app.use("/uploads", express.static(UPLOADS_DIR));
+
+const VIDEOS_FILE = path.join(DATA_DIR, "videos.json");
+function getStoredVideos(): any[] {
+  try {
+    if (fs.existsSync(VIDEOS_FILE)) {
+      const data = fs.readFileSync(VIDEOS_FILE, "utf-8");
+      return JSON.parse(data);
+    }
+  } catch (e) {
+    console.error("Error reading videos file:", e);
+  }
+  return [];
+}
+
+function saveStoredVideos(videos: any[]) {
+  try {
+    fs.writeFileSync(VIDEOS_FILE, JSON.stringify(videos, null, 2), "utf-8");
+  } catch (e) {
+    console.error("Error writing videos file:", e);
+  }
+}
+
+// 0. Video Upload & Feed Routes
+app.post("/api/videos/upload", (req, res) => {
+  try {
+    const { videoData, mimeType, filename } = req.body;
+    if (!videoData) {
+      return res.status(400).json({ error: "No video data provided" });
+    }
+
+    const matches = videoData.match(/^data:([A-Za-z-+\/]+);base64,(.+)$/);
+    const buffer = Buffer.from(matches ? matches[2] : videoData, "base64");
+    const ext = mimeType?.includes("mp4") ? "mp4" : "webm";
+    const safeName = `video_${Date.now()}_${Math.random().toString(36).slice(2, 8)}.${ext}`;
+    const filePath = path.join(UPLOADS_DIR, safeName);
+
+    fs.writeFileSync(filePath, buffer);
+    res.json({ success: true, url: `/uploads/${safeName}` });
+  } catch (err: any) {
+    console.error("Upload error:", err);
+    res.status(500).json({ error: "Failed to upload video file" });
+  }
+});
+
+app.get("/api/videos", (_req, res) => {
+  const videos = getStoredVideos();
+  res.json({ success: true, videos });
+});
+
+app.post("/api/videos", (req, res) => {
+  try {
+    const newVideo = req.body;
+    if (!newVideo || !newVideo.id) {
+      return res.status(400).json({ error: "Invalid video object" });
+    }
+    const current = getStoredVideos();
+    const updated = [newVideo, ...current.filter((v: any) => v.id !== newVideo.id)];
+    saveStoredVideos(updated);
+    res.json({ success: true, video: newVideo });
+  } catch (err: any) {
+    console.error("Save video error:", err);
+    res.status(500).json({ error: "Failed to save video" });
+  }
+});
 
 // Lazy initialize Gemini client
 function getGeminiClient(): GoogleGenAI | null {

@@ -24,6 +24,8 @@ interface CommunityHubProps {
   playlists: Playlist[];
   artists: ArtistProfile[];
   videos?: MusicVideo[];
+  savedSongIds?: string[];
+  savedVideoIds?: string[];
   onPlaySong: (song: Song) => void;
   onSelectArtist: (artistId: string) => void;
   onOpenAlbumModal: () => void;
@@ -32,6 +34,9 @@ interface CommunityHubProps {
   onSelectVideo?: (video: MusicVideo) => void;
   onDownloadSong: (song: Song) => void;
   onLikeSong: (songId: string) => void;
+  onToggleSaveSong?: (songId: string) => void;
+  onToggleSaveVideo?: (videoId: string) => void;
+  onSharePlaylist?: (playlist: Playlist) => void;
 }
 
 export const CommunityHub: React.FC<CommunityHubProps> = ({
@@ -40,6 +45,8 @@ export const CommunityHub: React.FC<CommunityHubProps> = ({
   playlists,
   artists,
   videos = [],
+  savedSongIds = [],
+  savedVideoIds = [],
   onPlaySong,
   onSelectArtist,
   onOpenAlbumModal,
@@ -48,10 +55,29 @@ export const CommunityHub: React.FC<CommunityHubProps> = ({
   onSelectVideo,
   onDownloadSong,
   onLikeSong,
+  onToggleSaveSong,
+  onToggleSaveVideo,
+  onSharePlaylist,
 }) => {
   const [activeSubTab, setActiveSubTab] = useState<'tracks' | 'albums' | 'playlists' | 'artists' | 'videos'>('tracks');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedGenre, setSelectedGenre] = useState<string>('all');
+  const [shareToast, setShareToast] = useState<string | null>(null);
+
+  const handleShare = (pl: Playlist) => {
+    if (onSharePlaylist) {
+      onSharePlaylist(pl);
+    } else {
+      const summary = `🎵 Listen to "${pl.title}" playlist on VIBE.OS by ${pl.authorName || 'a producer'}! Features ${pl.songs?.length || 0} tracks.`;
+      if (navigator.share) {
+        navigator.share({ title: pl.title, text: summary, url: window.location.href }).catch(() => {});
+      } else {
+        navigator.clipboard.writeText(summary);
+        setShareToast(`Link copied for "${pl.title}"!`);
+        setTimeout(() => setShareToast(null), 3000);
+      }
+    }
+  };
 
   const filteredSongs = songs.filter((s) => {
     const matchQ =
@@ -217,10 +243,16 @@ export const CommunityHub: React.FC<CommunityHubProps> = ({
 
                 <div className="flex items-center gap-2">
                   <button
-                    onClick={() => onLikeSong(song.id)}
-                    className="p-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-white/60 hover:text-rose-400 transition-colors"
+                    onClick={() => {
+                      onLikeSong(song.id);
+                      if (onToggleSaveSong) onToggleSaveSong(song.id);
+                    }}
+                    className={`p-1.5 rounded-lg bg-white/5 hover:bg-white/10 transition-colors ${
+                      savedSongIds.includes(song.id) ? 'text-rose-500' : 'text-white/60 hover:text-rose-400'
+                    }`}
+                    title={savedSongIds.includes(song.id) ? 'Saved to Library' : 'Save to Library'}
                   >
-                    <Heart className="w-3.5 h-3.5" />
+                    <Heart className={`w-3.5 h-3.5 ${savedSongIds.includes(song.id) ? 'fill-current' : ''}`} />
                   </button>
                   <button
                     onClick={() => onDownloadSong(song)}
@@ -294,7 +326,7 @@ export const CommunityHub: React.FC<CommunityHubProps> = ({
           {playlists.map((pl) => (
             <div
               key={pl.id}
-              className="bg-[#0A0A0A] rounded-2xl p-5 border border-white/5 shadow-xl space-y-3"
+              className="bg-[#0A0A0A] rounded-2xl p-5 border border-white/5 shadow-xl space-y-3 group"
             >
               <div className="relative aspect-video rounded-xl overflow-hidden ring-1 ring-white/10">
                 <img src={pl.coverUrl} alt={pl.title} className="w-full h-full object-cover" />
@@ -304,8 +336,26 @@ export const CommunityHub: React.FC<CommunityHubProps> = ({
                 </div>
               </div>
               <p className="text-xs text-white/50">{pl.description}</p>
+              <div className="flex items-center justify-between pt-2 border-t border-white/5">
+                <button
+                  onClick={() => handleShare(pl)}
+                  className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/5 hover:bg-white/10 text-white text-xs font-semibold uppercase tracking-wider transition-colors"
+                >
+                  <Share2 className="w-3 h-3 text-[#F27D26]" />
+                  <span>Share</span>
+                </button>
+                <span className="text-[10px] font-mono text-white/40">{pl.followers || 1} followers</span>
+              </div>
             </div>
           ))}
+        </div>
+      )}
+
+      {/* Toast Notification */}
+      {shareToast && (
+        <div className="fixed bottom-24 left-1/2 -translate-x-1/2 z-50 bg-[#F27D26] text-black font-bold px-4 py-2 rounded-full shadow-2xl text-xs flex items-center gap-2 animate-bounce">
+          <CheckCircle className="w-4 h-4" />
+          <span>{shareToast}</span>
         </div>
       )}
 
@@ -348,6 +398,17 @@ export const CommunityHub: React.FC<CommunityHubProps> = ({
                   <div className="absolute top-2 left-2 px-2 py-0.5 rounded bg-black/70 text-[9px] font-mono text-[#F27D26] uppercase font-bold">
                     {vid.genre}
                   </div>
+                  <button
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      if (onToggleSaveVideo) onToggleSaveVideo(vid.id);
+                    }}
+                    className={`absolute top-2 right-2 p-1 rounded-full bg-black/70 border border-white/10 transition-all ${
+                      savedVideoIds.includes(vid.id) ? 'text-rose-500' : 'text-white/60 hover:text-rose-400'
+                    }`}
+                  >
+                    <Heart className={`w-3 h-3 ${savedVideoIds.includes(vid.id) ? 'fill-current' : ''}`} />
+                  </button>
                   <div className="absolute bottom-2 right-2 px-1.5 py-0.5 rounded bg-black/80 text-[9px] font-mono text-white">
                     {Math.floor(vid.duration / 60)}:{(vid.duration % 60).toString().padStart(2, '0')}
                   </div>
